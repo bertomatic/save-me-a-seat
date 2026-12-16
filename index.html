@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halt mir einen Platz frei 🥺</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥺</text></svg>">
+<style>
+  :root { --ink:#2a1440; --pink:#ff5fb8; --violet:#8b5cf6; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    background: linear-gradient(135deg,#ffd6f0 0%,#f7a8ff 30%,#c4a6ff 60%,#9ad7ff 100%);
+    background-size: 300% 300%;
+    animation: bg 14s ease infinite;
+    display:flex; align-items:center; justify-content:center;
+    user-select:none;
+  }
+  @keyframes bg { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+
+  .flake { position:fixed; top:-40px; font-size:22px; pointer-events:none; opacity:.8; animation: fall linear infinite; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
+
+  .card {
+    position:relative; z-index:2;
+    width:min(920px,94vw);
+    display:grid; grid-template-columns: 1.1fr 1fr; gap:28px; align-items:center;
+    padding:36px 40px;
+    background: rgba(255,255,255,.35);
+    backdrop-filter: blur(14px);
+    border:1px solid rgba(255,255,255,.6);
+    border-radius:28px;
+    box-shadow: 0 20px 60px rgba(80,20,120,.25);
+  }
+  @media (max-width: 720px) { .card { grid-template-columns:1fr; padding:24px; gap:12px; } h1 { font-size:34px !important; } #face { width:170px !important; } }
+
+  .host { font-size:13px; letter-spacing:.08em; text-transform:uppercase; opacity:.7; margin-bottom:10px; }
+  h1 { font-size:46px; line-height:1.05; margin:0 0 14px; font-weight:600; }
+  h1 b { font-weight:900; letter-spacing:.02em; background:linear-gradient(90deg,var(--pink),var(--violet)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .date { font-weight:600; margin-bottom:6px; }
+  .chips span { display:inline-block; padding:4px 12px; margin-right:6px; border-radius:999px; background:rgba(255,255,255,.6); font-size:13px; }
+
+  .step { margin-top:22px; }
+  .hidden { display:none !important; }
+  input[type=text] {
+    font:inherit; font-size:18px; padding:12px 16px; width:100%; max-width:320px;
+    border-radius:14px; border:2px solid rgba(255,255,255,.8); background:rgba(255,255,255,.75); outline:none; color:var(--ink);
+  }
+  input[type=text]:focus { border-color: var(--violet); }
+  .q { font-size:20px; font-weight:600; margin:0 0 16px; }
+  .btns { display:flex; gap:14px; align-items:center; min-height:56px; }
+  button {
+    font:inherit; font-size:18px; font-weight:700; cursor:pointer;
+    padding:12px 28px; border-radius:999px; border:none;
+    box-shadow: 0 6px 18px rgba(80,20,120,.2);
+    transition: transform .15s ease;
+  }
+  #go, #yes { background: linear-gradient(90deg,var(--pink),var(--violet)); color:#fff; }
+  #no { background:#fff; color:var(--ink); }
+  #yes, #no { z-index:50; transition: transform .15s ease, left .12s ease-out, top .12s ease-out; touch-action:none; }
+  button.flying { position:fixed; margin:0; }
+  #noSlot, #yesSlot { display:inline-block; }
+
+  .right { display:flex; flex-direction:column; align-items:center; }
+  #face { width:240px; height:auto; overflow:visible; }
+  #caption { margin-top:8px; font-weight:700; font-size:18px; min-height:28px; text-align:center; }
+  .shake { animation: shake .25s linear infinite; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-3px)} 75%{transform:translateX(3px)} }
+  .bounce { animation: bounce .6s ease-in-out infinite; }
+  @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+  .tear { animation: drip 1.1s ease-in infinite; }
+  .tear.t2 { animation-delay:.55s; }
+  @keyframes drip { 0%{transform:translateY(0);opacity:0} 15%{opacity:1} 100%{transform:translateY(55px);opacity:0} }
+
+  .result { font-size:22px; font-weight:700; }
+  .small { font-size:14px; opacity:.75; margin-top:10px; }
+  .link { background:none; box-shadow:none; padding:0; font-size:14px; text-decoration:underline; color:var(--ink); font-weight:400; }
+  .confetti { position:fixed; font-size:26px; pointer-events:none; z-index:100; animation: pop 1.8s ease-out forwards; }
+  @keyframes pop { to { transform: translate(var(--dx), var(--dy)) rotate(540deg); opacity:0; } }
+  /* Stimmungsbarometer neben der Karte */
+  body { gap:24px; }
+  .meter { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:10px;
+    padding:18px 14px; background:rgba(255,255,255,.35); backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.6); border-radius:24px; box-shadow:0 20px 60px rgba(80,20,120,.25); }
+  .meter .lbl { font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; opacity:.7; }
+  .meter .end { font-size:22px; }
+  .track { position:relative; width:30px; height:340px; border-radius:999px;
+    background:linear-gradient(to top,#5b7bd6 0%,#9fb4d9 25%,#ffd54a 50%,#ffb03a 75%,#ff5fb8 100%);
+    box-shadow: inset 0 2px 6px rgba(0,0,0,.2); }
+  #marker { position:absolute; left:50%; bottom:50%; transform:translate(-50%,50%); font-size:30px;
+    filter:drop-shadow(0 2px 3px rgba(0,0,0,.3)); }
+  #moodVal { font-weight:800; font-size:20px; font-variant-numeric:tabular-nums; }
+  .card { width:min(920px, calc(94vw - 110px)); }
+  /* über 100 %: Barometer kocht über */
+  .meter.over { animation: shake .18s linear infinite; }
+  .meter.over .track { animation: glow .5s ease-in-out infinite alternate; }
+  .meter.over #marker { font-size:38px; animation: spin .6s linear infinite; }
+  .meter.over #moodVal { color:#ff2d95; }
+  @keyframes glow { from { box-shadow:0 0 8px #ff5fb8, inset 0 2px 6px rgba(0,0,0,.2); } to { box-shadow:0 0 30px 8px #ff5fb8, inset 0 2px 6px rgba(0,0,0,.2); } }
+  @keyframes spin { from { rotate:0deg; } to { rotate:360deg; } }
+  .spark { font-size:18px; animation-duration:1s; }
+  @media (max-width: 720px) {
+    body { flex-direction:column; gap:12px; }
+    .card { width:94vw; }
+    .meter { flex-direction:row; padding:10px 16px; }
+    .track { width:200px; height:22px; background:linear-gradient(to right,#5b7bd6 0%,#9fb4d9 25%,#ffd54a 50%,#ffb03a 75%,#ff5fb8 100%); }
+    #marker { bottom:auto; top:50%; left:50%; transform:translate(-50%,-50%); font-size:24px; }
+    .meter .lbl { display:none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="left">
+    <div class="host">🎄 Weihnachtsfeier</div>
+    <h1><span class="hostName" id="hostName">Robert</span><br>halt mir einen Platz<br>neben dir frei<br><b>BITTE</b></h1>
+    <div class="date">Freitag, 18. Dezember · 18:00</div>
+    <div class="chips"><span>CET</span><span>🍷 Wein inklusive</span></div>
+
+    <!-- Schritt 1: Name -->
+    <div class="step" id="stepName">
+      <p class="q">Wie heißt du?</p>
+      <form id="nameForm" style="display:flex;gap:10px;flex-wrap:wrap">
+        <input type="text" id="name" placeholder="Dein Name" autocomplete="off" required>
+        <button id="go" type="submit">Weiter</button>
+      </form>
+    </div>
+
+    <!-- Schritt 2: Frage -->
+    <div class="step hidden" id="stepAsk">
+      <p class="q" id="question"></p>
+      <div class="btns">
+        <span id="yesSlot"><button id="yes" type="button">Ja! 💖</button></span>
+        <span id="noSlot"><button id="no" type="button">Nein</button></span>
+      </div>
+    </div>
+
+    <!-- Schritt 3: Ergebnis -->
+    <div class="step hidden" id="stepResult">
+      <div class="result" id="resultText"></div>
+      <div class="small"><button class="link" id="again" type="button">nochmal</button></div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div id="faceWrap">
+      <svg id="face" viewBox="0 0 200 200" aria-label="Gesicht">
+        <circle id="head" cx="100" cy="100" r="88" fill="#ffd54a" stroke="#2a1440" stroke-width="4"/>
+        <ellipse id="blushL" cx="52" cy="122" rx="14" ry="8" fill="#ff7aa8"/>
+        <ellipse id="blushR" cx="148" cy="122" rx="14" ry="8" fill="#ff7aa8"/>
+        <path id="browL" d="" stroke="#2a1440" stroke-width="6" stroke-linecap="round" fill="none"/>
+        <path id="browR" d="" stroke="#2a1440" stroke-width="6" stroke-linecap="round" fill="none"/>
+        <ellipse id="eyeL" cx="70" cy="88" rx="11" ry="14" fill="#2a1440"/>
+        <ellipse id="eyeR" cx="130" cy="88" rx="11" ry="14" fill="#2a1440"/>
+        <circle id="glintL" cx="74" cy="82" r="4" fill="#fff"/>
+        <circle id="glintR" cx="134" cy="82" r="4" fill="#fff"/>
+        <path id="mouth" d="" stroke="#2a1440" stroke-width="6" stroke-linecap="round" fill="#7a1d3a"/>
+        <g id="tears">
+          <path class="tear" d="M66 104 q-7 12 0 16 q7 -4 0 -16z" fill="#5ec8ff"/>
+          <path class="tear t2" d="M134 104 q-7 12 0 16 q7 -4 0 -16z" fill="#5ec8ff"/>
+        </g>
+      </svg>
+    </div>
+    <div id="caption">👋</div>
+  </div>
+</div>
+
+<div class="meter" aria-label="Stimmungsbarometer">
+  <div class="lbl">Stimmung</div>
+  <div class="end">🥳</div>
+  <div class="track"><div id="marker">🙂</div></div>
+  <div class="end">😭</div>
+  <div id="moodVal">57%</div>
+</div>
+
+<script>
+/* ===========================================================
+   NAMENSLISTE mit Traurigkeitsfaktor
+   - Schlüssel: Vorname in Kleinbuchstaben
+   - Wert > 0: normal  -> Richtung "Nein" traurig, Richtung "Ja" fröhlich
+   - Betrag = maximale Stimmung am Barometer (absolut):
+       1.2 -> Barometer 0 % .. 120 %  (schießt oben drüber 🤯)
+       1.0 -> Barometer 0 % .. 100 %
+       0.5 -> Barometer 0 % ..  50 %
+       0.1 -> Barometer 0 % ..  10 %
+   - oder genau: [beiNein, beiJa], z. B. [0.45, 0.55] -> nur 45 % .. 55 %
+   - kleine Spannweite -> der Button flüchtet nur wenig
+   - welcher Button flüchtet: 3. Wert "nein" | "ja" | "beide" | "keiner"
+       z. B. [0, 1, "beide"]  oder  [0.8, 0, "keiner"]
+     ohne Angabe: normal "nein", umgekehrt "ja"; unbekannte: DEFAULT_FLEE
+   - Wert < 0: UMGEKEHRT -> Richtung "Ja" traurig, Richtung "Nein" fröhlich
+   - nicht gelistete Namen bekommen DEFAULT_FACTOR
+   - Die Namen stehen nur als Hash hier (nicht im Klartext lesbar).
+     Hash für einen neuen Namen erzeugen: Seite mit ?hash=Name aufrufen,
+     z. B. index.html?hash=Julia  (mehrere: ?hash=Julia,Max,Anna)
+   =========================================================== */
+const NAMES = {
+  "2g8qq9s3d23":   1.2,
+  "89kcr0bzg":     1.2,
+  "linaip3mkj":    1.2,
+  "w8eqgcviaq":    1.0,
+  "ka6giykqyf":    1.0,
+  "3zz4t98zj0":    [0.45, 0.55],
+  "8s6y9qerzw":   -0.8,
+  "25ech8rid9u":   0.8,
+  "kxlkgpg28x":    0.8,
+  "1flsfx389g4":   0.1,
+};
+
+// einfacher 53-bit Hash (cyrb53), Groß-/Kleinschreibung egal
+function hashName(s) {
+  s = s.trim().toLowerCase().replace(/[-_\s]+/g, " ");   // "Lisa-Maria" = "lisa maria"
+  let h1 = 0xdeadbeef ^ 7, h2 = 0x41c6ce57 ^ 7;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+// Hash-Generator: index.html?hash=Julia,Max
+const hashParam = new URLSearchParams(location.search).get("hash");
+if (hashParam) {
+  const lines = hashParam.split(",").map(n => n.trim()).filter(Boolean)
+    .map(n => `  "${hashName(n)}": 0.5,   // ${n}`).join("\n");
+  document.querySelector(".card").innerHTML =
+    `<div><p class="q">In NAMES einfügen (Kommentar mit dem Namen vorher löschen!):</p>
+     <pre style="user-select:text;background:#fff8;padding:16px;border-radius:12px;font-size:16px">${lines.replace(/</g, "&lt;")}</pre></div>`;
+}
+const DEFAULT_FACTOR = 0.5;
+// Standard-Name; per URL überschreibbar: index.html?von=Anna
+const HOST = (new URLSearchParams(location.search).get("von") || "Robert").trim();
+document.getElementById("hostName").textContent = HOST;
+document.title = `${HOST}: halt mir einen Platz frei 🥺`;
+
+/* ---------- Zustand ---------- */
+let userName = "", factor = DEFAULT_FACTOR;
+const DEFAULT_FLEE = "beide";          // unbekannte Namen: beide Buttons flüchten
+let range = [0, DEFAULT_FACTOR], inverted = false;   // [Stimmung bei Nein, Stimmung bei Ja]
+let fleeMode = DEFAULT_FLEE;           // "nein" | "ja" | "beide" | "keiner"
+// Eintrag -> [beiNein, beiJa]:  0.8 -> [0, 0.8]   -0.8 -> [0.8, 0]   [0.45, 0.55] bleibt
+function toRange(v) { return Array.isArray(v) ? v.slice(0, 2) : v < 0 ? [-v, 0] : [0, v]; }
+// wie stark der Button flüchtet: hängt von der Spannweite ab (ab 50 % voll)
+const fleeStrength = () => clamp(Math.abs(range[1] - range[0]) / 0.5, 0.15, 1);
+let targetMood = 0.15, mood = 0.15;   // -1 = todtraurig, +1 = überglücklich
+let pointer = null;
+let state = "name";                   // name | ask | result
+
+const $ = id => document.getElementById(id);
+const yesBtn = $("yes"), noBtn = $("no");
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/* ---------- Schneeflocken ---------- */
+for (let i = 0; i < 16; i++) {
+  const f = document.createElement("div");
+  f.className = "flake";
+  f.textContent = i % 5 === 0 ? "⛄" : "❄️";
+  f.style.left = Math.random() * 100 + "vw";
+  f.style.animationDuration = 8 + Math.random() * 10 + "s";
+  f.style.animationDelay = -Math.random() * 18 + "s";
+  document.body.appendChild(f);
+}
+
+/* ---------- Gesicht zeichnen ---------- */
+function mixColor(c1, c2, t) {
+  const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const a = p(c1), b = p(c2);
+  return "rgb(" + a.map((v, i) => Math.round(lerp(v, b[i], t))).join(",") + ")";
+}
+function drawFace(m) {
+  const sad = Math.max(0, -m), happy = Math.max(0, m);
+  // Kopf: blau-grau (traurig) -> gelb (neutral) -> orange-gelb (glücklich)
+  $("head").setAttribute("fill", m < 0 ? mixColor("#ffd54a", "#9fb4d9", sad) : mixColor("#ffd54a", "#ffc23a", happy));
+  // Mund: Kurve nach oben/unten, offen wenn extrem
+  const curve = m * 38, open = Math.abs(m) > 0.55 ? (Math.abs(m) - 0.55) * 40 : 0;
+  const y = 138 + (m < 0 ? 8 : 0);
+  $("mouth").setAttribute("d",
+    `M62 ${y} Q100 ${y + curve} 138 ${y}` + (open ? ` Q100 ${y + curve - Math.sign(curve) * open} 62 ${y} Z` : ""));
+  $("mouth").setAttribute("fill", open ? "#7a1d3a" : "none");
+  // Augenbrauen: innen hoch = traurig
+  const inner = 58 - sad * 16 + happy * 2, outer = 60 + sad * 8 - happy * 6;
+  $("browL").setAttribute("d", `M52 ${outer} Q68 ${(outer + inner) / 2 - 4} 84 ${inner}`);
+  $("browR").setAttribute("d", `M148 ${outer} Q132 ${(outer + inner) / 2 - 4} 116 ${inner}`);
+  // Augen: glücklich = zusammengekniffen, traurig = groß + Glanz
+  const ry = 14 - happy * 6 + sad * 3;
+  ["eyeL", "eyeR"].forEach(e => $(e).setAttribute("ry", ry));
+  const g = 3 + sad * 4;
+  ["glintL", "glintR"].forEach(e => $(e).setAttribute("r", g));
+  // Wangen + Tränen
+  ["blushL", "blushR"].forEach(e => $(e).setAttribute("opacity", clamp(happy * 1.3, 0, 0.9)));
+  $("tears").style.opacity = sad > 0.35 ? clamp((sad - 0.35) * 2.5, 0, 1) : 0;
+  // Ganzkörper-Animation
+  const wrap = $("faceWrap");
+  wrap.classList.toggle("shake", sad > 0.8);
+  wrap.classList.toggle("bounce", happy > 0.75);
+  // der stehende Button wächst, wenn's traurig wird ("nimm mich!")
+  const st = stayer();
+  if (state === "ask" && st) st.style.transform = `scale(${1 + sad * 0.5})`;
+}
+function caption(m) {
+  if (state === "name") return "👋 Hallo du!";
+  if (state === "result") return $("caption").textContent;
+  if (m < -0.85) return "😭😭😭 NEIIIN";
+  if (m < -0.6)  return "Ich wein gleich… 😢";
+  if (m < -0.3)  return "Bitte?? 🥺";
+  if (m < -0.05) return "Hmm… 😕";
+  if (m < 0.3)   return "🙂";
+  if (m < 0.65)  return "Ja? JA?? 😊";
+  return "YAAAY 🥳";
+}
+
+/* ---------- Stimmung aus Mausposition ---------- */
+function center(el) { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
+function updateTargetMood() {
+  if (state !== "ask" || !pointer) return;
+  const [nx, ny] = center(noBtn), [yx, yy] = center(yesBtn);
+  const dNo = Math.hypot(pointer[0] - nx, pointer[1] - ny);
+  const dYes = Math.hypot(pointer[0] - yx, pointer[1] - yy);
+  // t = +1 direkt am Ja, -1 direkt am Nein
+  let t = (dNo - dYes) / Math.max(1, dNo + dYes);
+  t = Math.sign(t) * Math.pow(Math.abs(t), 0.6);       // empfindlicher
+  // nahe am flüchtenden Button extra Drama
+  if (inverted) t += clamp(1 - dYes / 220, 0, 1) * 0.4;
+  else            t -= clamp(1 - dNo / 220, 0, 1) * 0.4;
+  // absolut: Barometer bewegt sich nur zwischen range[0] (am Nein) und range[1] (am Ja)
+  const pos = (clamp(t, -1, 1) + 1) / 2;
+  targetMood = lerp(range[0], range[1], pos) * 2 - 1;
+}
+
+/* ---------- Die flüchtenden Buttons ----------
+   fleeMode: "nein" | "ja" | "beide" | "keiner" (pro Name einstellbar) */
+const FLEE_RADIUS = 120, MARGIN = 12;
+const runners = () => ({ nein: [noBtn], ja: [yesBtn], beide: [noBtn, yesBtn] }[fleeMode] || []);
+// der Button, der wächst, wenn's traurig wird (nur wenn genau einer flüchtet)
+const stayer = () => fleeMode === "nein" ? yesBtn : fleeMode === "ja" ? noBtn : null;
+function parkButtons() {               // beide Buttons zurück an ihren Platz
+  [[noBtn, "noSlot"], [yesBtn, "yesSlot"]].forEach(([b, slot]) => {
+    b.classList.remove("flying"); b.style.left = b.style.top = b.style.transform = "";
+    $(slot).appendChild(b); $(slot).style.width = $(slot).style.height = "";
+  });
+}
+function flee(btn, px, py) {
+  const slot = btn === noBtn ? "noSlot" : "yesSlot";
+  const r = btn.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let dx = cx - px, dy = cy - py;
+  let d = Math.hypot(dx, dy);
+  const R = FLEE_RADIUS * (0.4 + 0.6 * fleeStrength());
+  if (d > R) return false;
+  if (d < 1) { const a = Math.random() * Math.PI * 2; dx = Math.cos(a); dy = Math.sin(a); d = 1; }
+  if (!btn.classList.contains("flying")) {
+    $(slot).style.width = r.width + "px";
+    $(slot).style.height = r.height + "px";
+    btn.classList.add("flying");
+    document.body.appendChild(btn);     // raus aus der Karte (backdrop-filter verschiebt sonst "fixed")
+    btn.style.left = r.left + "px";
+    btn.style.top = r.top + "px";
+  }
+  const push = ((R - d) * 0.9 + 25) * fleeStrength();
+  const maxX = window.innerWidth - r.width - MARGIN, maxY = window.innerHeight - r.height - MARGIN;
+  const curX = parseFloat(btn.style.left), curY = parseFloat(btn.style.top);
+  const nx = clamp(curX + dx / d * push, MARGIN, maxX);
+  const ny = clamp(curY + dy / d * push, MARGIN, maxY);
+  btn.style.left = nx + "px";
+  btn.style.top = ny + "px";
+  // true, wenn er tatsächlich entkommen konnte (sonst: in die Ecke gedrängt)
+  return Math.hypot(nx - curX, ny - curY) > 4;
+}
+
+let dodges = { ja: 0, nein: 0 }, inRange = { ja: false, nein: false };   // wie oft ausgewichen
+document.addEventListener("pointermove", e => {
+  pointer = [e.clientX, e.clientY];
+  if (state !== "ask") return;
+  runners().forEach(b => {
+    const k = b === yesBtn ? "ja" : "nein";
+    const moved = flee(b, e.clientX, e.clientY);
+    const [nx, ny] = center(b);
+    const near = Math.hypot(e.clientX - nx, e.clientY - ny) <= FLEE_RADIUS * (0.4 + 0.6 * fleeStrength());
+    if (moved && !inRange[k]) dodges[k]++;
+    inRange[k] = near;
+  });
+});
+// Touch: beim Antippen springt er weg, außer er steckt in der Ecke
+[[noBtn, false], [yesBtn, true]].forEach(([b, answer]) => {
+  b.addEventListener("pointerdown", e => {
+    if (runners().includes(b) && e.pointerType !== "mouse" && flee(b, e.clientX, e.clientY)) { e.preventDefault(); b.dataset.escaped = "1"; }
+  });
+  b.addEventListener("click", () => {
+    if (b.dataset.escaped) { delete b.dataset.escaped; return; }
+    finish(answer);
+  });
+});
+
+/* ---------- Ablauf ---------- */
+function pretty(n) { return n.charAt(0).toUpperCase() + n.slice(1); }
+$("nameForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const raw = $("name").value.trim();
+  if (!raw) return;
+  userName = raw.split(/\s+/).map(pretty).join(" ");
+  // erst ganzer Name ("Lisa Maria"), dann nur Vorname ("Hias Huber" -> "Hias")
+  const full = hashName(raw), first = hashName(raw.split(/[-_\s]+/)[0]);
+  const known = full in NAMES || first in NAMES;
+  factor = full in NAMES ? NAMES[full] : first in NAMES ? NAMES[first] : DEFAULT_FACTOR;
+  range = toRange(factor).map(v => clamp(v, 0, 2));
+  inverted = range[0] > range[1];
+  const mode = Array.isArray(factor) && factor[2] ? String(factor[2]).toLowerCase() : null;
+  fleeMode = mode || (!known ? DEFAULT_FLEE : inverted ? "ja" : "nein");
+  $("question").textContent = `${userName}, möchtest du einen Platz neben ${HOST} reservieren?`;
+  $("stepName").classList.add("hidden");
+  $("stepAsk").classList.remove("hidden");
+  state = "ask";
+  dodges = { ja: 0, nein: 0 }; inRange = { ja: false, nein: false };
+});
+
+/* ---------- Klicks speichern (Google Formular -> Google Sheet) ---------- */
+const FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSeJDRj-K7nQN8MGFxiZXf5OKoZylRksGt7BOfN0ISzCby3n7Q/formResponse";
+const FORM_FIELDS = { name: "entry.1047550487", answer: "entry.847278703", mood: "entry.1409652375" };
+function logClick(saidYes) {
+  const data = new URLSearchParams();
+  data.append(FORM_FIELDS.name, userName);
+  const fled = runners().map(b => b === yesBtn ? `Ja ${dodges.ja}x` : `Nein ${dodges.nein}x`).join(", ");
+  data.append(FORM_FIELDS.answer, (saidYes ? "Ja" : "Nein") + (fled ? ` (ausgewichen: ${fled})` : ""));
+  data.append(FORM_FIELDS.mood, Math.round((mood + 1) * 50) + " %");
+  fetch(FORM_URL, { method: "POST", mode: "no-cors", body: data }).catch(() => {});
+}
+
+function finish(saidYes) {
+  logClick(saidYes);
+  state = "result";
+  targetMood = (saidYes ? range[1] : range[0]) * 2 - 1;
+  $("stepAsk").classList.add("hidden");
+  $("stepResult").classList.remove("hidden");
+  parkButtons();
+  let text, cap;
+  if (saidYes && !inverted) { text = `Juhu, ${userName}! 🎉 Dein Platz neben ${HOST} ist reserviert.`; cap = "YAAAY 🥳"; confetti(); }
+  else if (saidYes)            { text = `Du hast den Ja-Button echt erwischt, ${userName}… na dann halt. 😬`; cap = "…na gut 😐"; }
+  else if (inverted)           { text = `Puh, danke ${userName}! 😅 Der Platz bleibt frei.`; cap = "Erleichtert 😌"; confetti(); }
+  else                         { text = `Du hast ihn wirklich in die Ecke gedrängt… 💔 ${HOST} sitzt jetzt allein.`; cap = "😭😭😭"; }
+  $("resultText").textContent = text;
+  $("caption").textContent = cap;
+}
+$("again").addEventListener("click", () => {
+  state = "name"; targetMood = 0.15;
+  $("stepResult").classList.add("hidden");
+  $("stepName").classList.remove("hidden");
+  $("name").value = ""; $("name").focus();
+});
+
+function confetti() {
+  const em = ["🎉", "💖", "✨", "🎄", "🥳", "⭐"];
+  for (let i = 0; i < 40; i++) {
+    const c = document.createElement("div");
+    c.className = "confetti";
+    c.textContent = em[i % em.length];
+    c.style.left = innerWidth / 2 + "px"; c.style.top = innerHeight / 2 + "px";
+    c.style.setProperty("--dx", (Math.random() - .5) * innerWidth + "px");
+    c.style.setProperty("--dy", (Math.random() - .7) * innerHeight + "px");
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 1900);
+  }
+}
+
+/* ---------- Stimmungsbarometer ---------- */
+const mobileMQ = matchMedia("(max-width: 720px)");
+let lastSpark = 0;
+function updateMeter(m) {
+  const pct = (m + 1) / 2 * 100;
+  const mk = $("marker");
+  if (mobileMQ.matches) { mk.style.left = pct + "%"; mk.style.bottom = ""; }
+  else { mk.style.bottom = pct + "%"; mk.style.left = ""; }
+  const over = pct > 101;
+  mk.textContent = over ? "🤩" : m < -0.85 ? "😭" : m < -0.55 ? "😢" : m < -0.25 ? "🥺" : m < 0.05 ? "😕" : m < 0.35 ? "🙂" : m < 0.7 ? "😊" : "🥳";
+  $("moodVal").textContent = Math.round(pct) + "%" + (over ? " 🔥" : "");
+  document.querySelector(".meter").classList.toggle("over", over);
+  // Herzchen sprühen, solange das Barometer überkocht
+  const now = performance.now();
+  if (over && now - lastSpark > 90) {
+    lastSpark = now;
+    const r = mk.getBoundingClientRect(), c = document.createElement("div");
+    c.className = "confetti spark";
+    c.textContent = ["💖", "✨", "💥", "🔥"][Math.floor(Math.random() * 4)];
+    c.style.left = r.left + "px"; c.style.top = r.top + "px";
+    c.style.setProperty("--dx", (Math.random() - .5) * 160 + "px");
+    c.style.setProperty("--dy", -(40 + Math.random() * 120) + "px");
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 1000);
+  }
+}
+
+/* ---------- Animationsschleife ---------- */
+(function loop() {
+  updateTargetMood();
+  mood = lerp(mood, targetMood, 0.12);
+  updateMeter(mood);
+  drawFace(Math.min(1, mood));
+  if (state !== "result") $("caption").textContent = caption(mood);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
