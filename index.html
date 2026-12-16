@@ -250,6 +250,7 @@ function toRange(v) { return Array.isArray(v) ? v.slice(0, 2) : v < 0 ? [-v, 0] 
 const fleeStrength = () => clamp(Math.abs(range[1] - range[0]) / 0.5, 0.15, 1);
 let targetMood = 0.15, mood = 0.15;   // -1 = todtraurig, +1 = überglücklich
 let pointer = null;
+let askedAt = 0;                       // Zeitpunkt, ab dem die Frage angezeigt wird
 let state = "name";                   // name | ask | result
 
 const $ = id => document.getElementById(id);
@@ -417,18 +418,22 @@ $("nameForm").addEventListener("submit", e => {
   $("stepName").classList.add("hidden");
   $("stepAsk").classList.remove("hidden");
   state = "ask";
+  askedAt = performance.now();
   dodges = { ja: 0, nein: 0 }; inRange = { ja: false, nein: false };
 });
 
 /* ---------- Klicks speichern (Google Formular -> Google Sheet) ---------- */
 const FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSeJDRj-K7nQN8MGFxiZXf5OKoZylRksGt7BOfN0ISzCby3n7Q/formResponse";
-const FORM_FIELDS = { name: "entry.1047550487", answer: "entry.847278703", mood: "entry.1409652375" };
+const FORM_FIELDS = { name: "entry.1047550487", answer: "entry.847278703", mood: "entry.1409652375", time: "entry.1122526124" };
 function logClick(saidYes) {
   const data = new URLSearchParams();
   data.append(FORM_FIELDS.name, userName);
   const fled = runners().map(b => b === yesBtn ? `Ja ${dodges.ja}x` : `Nein ${dodges.nein}x`).join(", ");
   data.append(FORM_FIELDS.answer, (saidYes ? "Ja" : "Nein") + (fled ? ` (ausgewichen: ${fled})` : ""));
   data.append(FORM_FIELDS.mood, Math.round((mood + 1) * 50) + " %");
+  // Bedenkzeit: von "Weiter" (Name) bis zum Klick auf Ja/Nein
+  const secs = ((performance.now() - askedAt) / 1000).toFixed(1).replace(".", ",") + " s";
+  if (FORM_FIELDS.time) data.append(FORM_FIELDS.time, secs);
   fetch(FORM_URL, { method: "POST", mode: "no-cors", body: data }).catch(() => {});
 }
 
